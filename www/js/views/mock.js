@@ -28,22 +28,22 @@ function worstOf(done) {
 function MockCard({ m }) {
   const w = worstOf(m.done);
   const res = overallCefr(m.done);
-  const date = new Date(m.started + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const date = new Date(m.started + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   return html`<div class="card">
     <div class="row"><b>${date}</b><span class="spacer"></span>
-      ${!LOWEST && res.cefr ? html`<span class="small" style="text-align:right;line-height:1.2">Global<br /><span class="faint">${res.total}/200</span></span>
+      ${!LOWEST && res.cefr ? html`<span class="small" style="text-align:right;line-height:1.2">Overall<br /><span class="faint">${res.total}/200</span></span>
         <span class="cefr-badge" style="height:40px;min-width:46px;font-size:18px;border-radius:11px">${res.cefr}</span>`
       : w && w.complete ? html`<span class="small" style="text-align:right;line-height:1.2">${COMPONENTS[w.c].name}<br />
           <span class=${'delta ' + (w.gap > 0 || w.scale < (SCORING.targets?.[w.c] ?? 0) ? 'bad' : 'ok')}>${w.gap > 0
-            ? `${w.gap === 1 ? 'falta' : 'faltan'} ${w.gap}` : w.scale >= (SCORING.targets?.[w.c] ?? 0) ? `${LEVEL} con margen` : `${LEVEL} justo`}</span></span>
+            ? `${w.gap} below` : w.scale >= (SCORING.targets?.[w.c] ?? 0) ? `${LEVEL} with margin` : `${LEVEL} borderline`}</span></span>
         <span class="cefr-badge" data-c=${w.c} style="height:40px;min-width:46px;font-size:18px;border-radius:11px">${w.cefr}</span>`
         : html`<span class="small faint">${Object.keys(m.done).length}/5</span>`}</div>
     <div class="row wrap" style="margin-top:10px;gap:6px">${MOCK_ORDER.map((c) => {
       const d = m.done[c];
       return html`<span class="pill" data-c=${c} style=${d ? 'background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)' : ''}>
-        ${COMPONENTS[c].name} ${d ? (d.pending ? 'corrigiendo…' : d.scale ?? '…') : '·'}${d?.cefr && c !== 'core' ? ' ' + d.cefr : ''}</span>`;
+        ${COMPONENTS[c].name} ${d ? (d.pending ? 'grading…' : d.scale ?? '…') : '·'}${d?.cefr && c !== 'core' ? ' ' + d.cefr : ''}</span>`;
     })}</div>
-    ${LOWEST && res.cefr && html`<p class="small faint" style="margin:8px 0 0">Global (media): ${res.cefr} · ${res.total}/200</p>`}
+    ${LOWEST && res.cefr && html`<p class="small faint" style="margin:8px 0 0">Overall (average): ${res.cefr} · ${res.total}/200</p>`}
   </div>`;
 }
 
@@ -66,7 +66,7 @@ export function Mock({ st }) {
   const totalMin = MOCK_ORDER.reduce((s, c) => s + TIME[c] / 60, 0);
 
   return html`<div>
-    <div class="section" style="margin-top:8px"><h1>Simulacro</h1></div>
+    <div class="section" style="margin-top:8px"><h1>Mock Test</h1></div>
     ${active && !complete ? html`<div class="card">
       <div class="today-list">${MOCK_ORDER.map((c) => {
         const d = done[c];
@@ -76,16 +76,16 @@ export function Mock({ st }) {
           disabled=${!!d && !failed} onClick=${() => (failed ? go(`run/feedback?job=${d.job}&kind=${c}&back=simulacro`) : launch(c))}>
           <span class="check"></span>
           <div class="t-main"><div class="t-title">${COMPONENTS[c].name}</div>
-            ${d && html`<div class=${'t-sub' + (failed ? ' delta bad' : '')}>${failed ? 'la corrección falló · reintentar' : d.pending ? 'corrigiendo…' : d.scale ?? '…'}${d.cefr && c !== 'core' ? ' · ' + d.cefr : ''}</div>`}</div>
+            ${d && html`<div class=${'t-sub' + (failed ? ' delta bad' : '')}>${failed ? 'grading failed · retry' : d.pending ? 'grading…' : d.scale ?? '…'}${d.cefr && c !== 'core' ? ' · ' + d.cefr : ''}</div>`}</div>
           <span class="t-min">${TIME[c] / 60}′</span><span class="chev"></span></button>`;
       })}</div>
-      <div class="row" style="margin-top:14px"><button class="btn ghost sm" onClick=${() => { if (confirm('¿Abandonar este simulacro?')) { ls.set('mock:abandoned:' + active, '1'); ls.del('mock:active'); setActive(null); } }}>Abandonar</button>
+      <div class="row" style="margin-top:14px"><button class="btn ghost sm" onClick=${() => { if (confirm('Abandon this mock test?')) { ls.set('mock:abandoned:' + active, '1'); ls.del('mock:active'); setActive(null); } }}>Abandon</button>
         <span class="spacer"></span>${next && html`<button class="btn tint" data-c=${next} onClick=${() => launch(next)}>${COMPONENTS[next].name} →</button>`}</div>
     </div>` : html`<div class="card stack">
       <div class="row wrap" style="gap:6px">${MOCK_ORDER.map((c, i) => html`<span class="pill" data-c=${c}><span class="dot" style="display:inline-block;width:8px;height:8px;margin-right:6px"></span>${COMPONENTS[c].name} ${TIME[c] / 60}′</span>${i < MOCK_ORDER.length - 1 ? '' : ''}`)}</div>
-      <p class="muted small" style="margin:4px 0 0">${Math.floor(totalMin / 60)} h ${totalMin % 60} min, sin pausas largas: como el día del examen.</p>
-      <button class="btn block" onClick=${start}>Empezar simulacro</button>
+      <p class="muted small" style="margin:4px 0 0">${Math.floor(totalMin / 60)} h ${totalMin % 60} min, in exam order and timing.</p>
+      <button class="btn block" onClick=${start}>Start Mock Test</button>
     </div>`}
-    ${past.length > 0 && html`<div class="section"><h2>Anteriores</h2><a class="small faint" href="#/progreso">revisar respuestas</a></div><div class="stack">${past.map((m) => html`<${MockCard} m=${m} />`)}</div>`}
+    ${past.length > 0 && html`<div class="section"><h2>Previous</h2><a class="small faint" href="#/progreso">review answers</a></div><div class="stack">${past.map((m) => html`<${MockCard} m=${m} />`)}</div>`}
   </div>`;
 }

@@ -22,8 +22,8 @@ function Block({ b }) {
 // Las dos páginas de repaso final (www/chuleta.html y www/memoria.html), en Hoy y en Guía
 export function Sheets() {
   return html`<div class="row" style="margin:12px 0">
-    <a class="btn soft sm" style="flex:1" href="chuleta.html" target="_blank" rel="noopener">Chuleta</a>
-    <a class="btn soft sm" style="flex:1" href="memoria.html" target="_blank" rel="noopener">De memoria</a>
+    <a class="btn soft sm" style="flex:1" href="chuleta.html" target="_blank" rel="noopener">Cheat Sheet</a>
+    <a class="btn soft sm" style="flex:1" href="memoria.html" target="_blank" rel="noopener">Memory List</a>
   </div>`;
 }
 
@@ -34,9 +34,9 @@ export function Guide({ tab }) {
   useEffect(() => { tabs.current?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [g, tab]);
   if (!g) return html`<div style="padding:60px 0;display:grid;place-items:center"><${Spinner} /></div>`;
   const cur = g.tabs.find((t) => t.id === tab) || g.tabs[0];
-  if (!cur) return html`<p class="muted">Guía en preparación.</p>`;
+  if (!cur) return html`<p class="muted">Guide coming soon.</p>`;
   return html`<div class="guide">
-    <div class="section" style="margin-top:8px"><h1>Guía</h1></div>
+    <div class="section" style="margin-top:8px"><h1>Guide</h1></div>
     <${Sheets} />
     <div class="tabs" ref=${tabs}>${g.tabs.map((t) => html`<button class=${t === cur ? 'on' : ''} onClick=${() => go('guia/' + t.id)}>${t.title}</button>`)}</div>
     <div class="stack" style="margin-top:14px">${cur.sections.map((s) => html`<div class="card" data-c=${s.c || ''}>

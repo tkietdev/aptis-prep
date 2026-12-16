@@ -9,11 +9,11 @@ const MINUTES = {
 
 export function Practice({ st }) {
   return html`<div>
-    <div class="section" style="margin-top:8px"><h1>Practicar</h1></div>
+    <div class="section" style="margin-top:8px"><h1>Practice</h1></div>
     <div class="stack">${Object.keys(COMPONENTS).map((c) => html`
       <div class="card skill" data-c=${c}>
         <header><span class="dot"></span><h3>${COMPONENTS[c].long}</h3>
-          <a class="btn sm ghost" href=${`#/run/${c}?mode=exam&back=practicar`} aria-label="Test completo cronometrado"><${Icon} name="clock" />${TIME[c] / 60}′</a></header>
+          <a class="btn sm ghost" href=${`#/run/${c}?mode=exam&back=practicar`} aria-label="Full timed test"><${Icon} name="clock" />${TIME[c] / 60}′</a></header>
         <div class="parts">${Object.entries(PARTS[c]).map(([p, name]) => {
           const s = st.parts[`${c}.${p}`];
           const acc = s?.acc;

@@ -1,5 +1,5 @@
 // Resultado de una corrección (writing o speaking): espera al trabajo y pinta notas, fallos y versión mejorada.
-import { html, useState, useEffect, api, Icon, Spinner, go } from '../lib.js';
+import { html, useState, useEffect, api, Icon, Spinner, go, BcBrand } from '../lib.js';
 import { LEVEL } from '../scoring.js';
 
 const PART_NAMES = {
@@ -34,10 +34,10 @@ function Metrics({ m }) {
   if (!m) return null;
   const used = m.limit ? Math.round((m.used_ratio || 0) * 100) : null;
   return html`<div class="row wrap small muted" style="gap:6px 14px;margin-top:6px">
-    ${used !== null && html`<span class=${used < 70 ? 'pill bad' : 'pill ok'}>${used}% del tiempo</span>`}
-    <span class="num">${m.wpm} pal/min</span>
-    <span class="num">${m.pauses_2s} pausas largas</span>
-    ${m.first_word_at > 3 && html`<span class="num">arranca a los ${Math.round(m.first_word_at)} s</span>`}
+    ${used !== null && html`<span class=${used < 70 ? 'pill bad' : 'pill ok'}>${used}% of time</span>`}
+    <span class="num">${m.wpm} wpm</span>
+    <span class="num">${m.pauses_2s} long pauses</span>
+    ${m.first_word_at > 3 && html`<span class="num">starts at ${Math.round(m.first_word_at)}s</span>`}
   </div>`;
 }
 
@@ -74,26 +74,27 @@ export function Feedback({ jobId, kind, title, onExit, mock, set, again }) {
 
   return html`<div class="exam" data-c=${kind}>
     <div class="exam-bar">
-      <button class="iconbtn" onClick=${onExit} aria-label="Cerrar"><${Icon} name="close" /></button>
-      <div class="ttl"><b>${title}</b><span>${kind === 'writing' ? 'Writing' : 'Speaking'} · corrección</span></div>
+      <button class="iconbtn" onClick=${onExit} aria-label="Close"><${Icon} name="close" /></button>
+      <div class="brand" style="gap:8px"><${BcBrand} compact /></div>
+      <div class="ttl"><b>${title}</b><span>${kind === 'writing' ? 'Writing' : 'Speaking'} · feedback</span></div>
     </div>
     <div class="exam-body"><div class="inner stack">
-      ${gone && html`<div class="card"><p>Esta corrección ya no existe.</p><button class="btn" onClick=${onExit}>Volver</button></div>`}
+      ${gone && html`<div class="card"><p>This feedback is no longer available.</p><button class="btn" onClick=${onExit}>Back</button></div>`}
       ${!gone && !res && job?.status !== 'error' && html`<div class="card"><div class="waiting"><${Spinner} />
-        <div>${kind === 'speaking' && pending ? html`Transcribiendo ${recs.length - pending} / ${recs.length}…` : 'Corrigiendo…'}
-          <div class="small faint">Con la rúbrica oficial de Aptis · ~1 minuto</div></div></div></div>`}
-      ${job?.status === 'error' && html`<div class="card"><p><b>La corrección falló.</b></p><p class="small muted">${job.error}</p>
-        <button class="btn" onClick=${retry}>Reintentar</button></div>`}
+        <div>${kind === 'speaking' && pending ? html`Transcribing ${recs.length - pending} / ${recs.length}…` : 'Grading…'}
+          <div class="small faint">Using official Aptis rating scales · ~1 minute</div></div></div></div>`}
+      ${job?.status === 'error' && html`<div class="card"><p><b>Grading failed.</b></p><p class="small muted">${job.error}</p>
+        <button class="btn" onClick=${retry}>Retry</button></div>`}
       ${err && !job && !gone && html`<p class="small faint">${err}</p>`}
 
       ${res && html`
         <div class="card">
           <div class="score-hero">
-            ${res.scale != null ? html`<div><div class="big">≈${res.scale}</div><div class="of">/ 50 · estimado</div></div>`
+            ${res.scale != null ? html`<div><div class="big">≈${res.scale}</div><div class="of">/ 50 · estimated</div></div>`
               : html`<div><div class="big">${res.raw}</div><div class="of">/ ${res.max}</div></div>`}
             <div class="spacer"></div>${res.cefr && html`<div class="cefr-badge">${res.cefr}</div>`}
           </div>
-          ${res._thin && html`<p class="badge-note" style="margin-top:12px">Casi sin escribir: no cuenta para tu nivel ni para el plan.</p>`}
+          ${res._thin && html`<p class="badge-note" style="margin-top:12px">Too short: does not count towards your level or plan.</p>`}
           ${res.summary_es && html`<p style="margin-top:14px">${res.summary_es}</p>`}
           ${res.priorities_es?.length > 0 && html`<div class="stack" style="margin-top:6px">${res.priorities_es.map((p, i) => html`<div class="row" style="align-items:flex-start">
             <span class="pill">${i + 1}</span><span>${p}</span></div>`)}</div>`}
@@ -102,7 +103,7 @@ export function Feedback({ jobId, kind, title, onExit, mock, set, again }) {
           <div class="band-row"><h3 style="flex:1">Part ${p.part} <span class="small faint" style="font-family:var(--sans);font-weight:500">${PART_NAMES[kind][p.part] || ''}</span></h3>
             <${Bars} score=${p.score} max=${p.max} need=${p.target_band} /><span class="num small">${p.score}/${p.max}</span>${p.cefr && html`<span class="pill">${p.cefr}</span>`}</div>
           ${p.target_band && html`<p class=${'small ' + (p.score >= p.target_band ? 'delta ok' : 'delta bad')} style="margin:6px 0 0">
-            ${p.score >= p.target_band ? `Nivel de ${LEVEL} en esta parte (pide ${p.target_band})` : `Para el ${LEVEL} esta parte pide ${p.target_band}`}</p>`}
+            ${p.score >= p.target_band ? `${LEVEL} level in this part (requires ${p.target_band})` : `${LEVEL} requires ${p.target_band} in this part`}</p>`}
           ${p.comment_es && html`<p style="margin-top:10px">${p.comment_es}</p>`}
           ${kind === 'speaking' && recs.filter((r) => r.part === p.part).map((r) => html`<div style="margin-top:12px">
             <div class="row"><span class="pill">${p.part === 4 ? 'Q1-Q3' : 'Q' + (r.q + 1)}</span>
@@ -111,20 +112,20 @@ export function Feedback({ jobId, kind, title, onExit, mock, set, again }) {
             ${r.transcript && html`<p class="small muted" style="margin-top:6px;font-style:italic">“${r.transcript}”</p>`}
           </div>`)}
           ${p.corrections?.length > 0 && html`<div style="margin-top:8px">${p.corrections.map((c) => html`<${Fix} c=${c} />`)}</div>`}
-          ${kind === 'writing' && mine(job, p.part) && html`<details class="more"><summary>Lo que escribiste</summary>
+          ${kind === 'writing' && mine(job, p.part) && html`<details class="more"><summary>Your response</summary>
             <div class="model-answer" style="margin-top:8px">${mine(job, p.part)}</div></details>`}
-          ${p.improved && html`<details class="more"><summary>Tu respuesta una banda más arriba</summary>
+          ${p.improved && html`<details class="more"><summary>Improved version (+1 band)</summary>
             <div class="model-answer" style="margin-top:8px">${p.improved}</div></details>`}
         </div>`)}
-        ${set?.model && html`<div class="card"><div class="caps" style="margin-bottom:8px">Plan modelo (1 minuto)</div>
+        ${set?.model && html`<div class="card"><div class="caps" style="margin-bottom:8px">Model plan (1 minute)</div>
           ${(set.plan || []).map((col, i) => html`<div class="row" style="align-items:flex-start;margin:4px 0"><span class="pill">Q${i + 1}</span><span class="small">${col.join(' · ')}</span></div>`)}
-          <details class="more"><summary>Respuesta modelo</summary><div class="model-answer" style="margin-top:8px">${set.model}</div></details>
+          <details class="more"><summary>Model answer</summary><div class="model-answer" style="margin-top:8px">${set.model}</div></details>
           ${set.tips_es?.length > 0 && html`<ul class="small muted" style="margin:10px 0 0;padding-left:18px">${set.tips_es.map((t) => html`<li>${t}</li>`)}</ul>`}
         </div>`}
-        ${res.vocab?.length > 0 && html`<div class="card"><div class="caps" style="margin-bottom:8px">Te habría venido bien</div>
+        ${res.vocab?.length > 0 && html`<div class="card"><div class="caps" style="margin-bottom:8px">Useful vocabulary</div>
           ${res.vocab.map((v) => html`<span class="phrase">${v}</span>`)}</div>`}
-        <div class="row">${again && html`<button class="btn ghost" style="flex:1" onClick=${() => (typeof again === 'function' ? again() : go(again))}>Repetir</button>`}
-          <button class="btn" style="flex:1" onClick=${onExit}>${mock ? 'Continuar' : 'Hecho'}</button></div>
+        <div class="row">${again && html`<button class="btn ghost" style="flex:1" onClick=${() => (typeof again === 'function' ? again() : go(again))}>Repeat</button>`}
+          <button class="btn" style="flex:1" onClick=${onExit}>${mock ? 'Continue' : 'Done'}</button></div>
       `}
     </div></div>
   </div>`;

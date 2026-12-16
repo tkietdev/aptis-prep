@@ -16,7 +16,7 @@ function McqCard({ p, onDone }) {
       return html`<button class=${cls} disabled=${v !== null} onClick=${() => setV(i)}><span class="k">${L[pos]}</span><span>${p.options[i]}</span></button>`;
     })}</div>
     ${v !== null && html`${p.explain && html`<div class="explain">${p.explain}</div>`}
-      <button class="btn block" onClick=${() => onDone(v === p.answer ? 2 : 0)}>Siguiente</button>`}
+      <button class="btn block" onClick=${() => onDone(v === p.answer ? 2 : 0)}>Next</button>`}
   </div>`;
 }
 
@@ -32,7 +32,7 @@ function VocabCard({ p, card, onDone }) {
       return html`<button class=${cls} disabled=${v !== null} onClick=${() => setV(o)}><span class="k">${'ABCD'[i]}</span><span>${o}</span></button>`;
     })}</div>
     ${v !== null && html`${p.explain && html`<div class="explain">${p.explain}</div>`}
-      <button class="btn block" onClick=${() => onDone(v === p.answer ? 2 : 0)}>Siguiente</button>`}
+      <button class="btn block" onClick=${() => onDone(v === p.answer ? 2 : 0)}>Next</button>`}
   </div>`;
 }
 
@@ -50,8 +50,8 @@ function FlipCard({ p, onDone }) {
         : html`<div style="margin-top:6px"><span class="blank"></span></div>`}
     </button>
     ${open && html`<div class="grades">
-      <button onClick=${() => onDone(0)}>Otra vez</button><button onClick=${() => onDone(1)}>Difícil</button>
-      <button onClick=${() => onDone(2)}>Bien</button><button onClick=${() => onDone(3)}>Fácil</button></div>`}
+      <button onClick=${() => onDone(0)}>Again</button><button onClick=${() => onDone(1)}>Hard</button>
+      <button onClick=${() => onDone(2)}>Good</button><button onClick=${() => onDone(3)}>Easy</button></div>`}
   </div>`;
 }
 
@@ -75,9 +75,9 @@ export function Review({ refresh }) {
     busy.current = false;
   };
   return html`<div>
-    <div class="section" style="margin-top:8px"><h1>Repaso</h1>
-      <span class="num faint">${n > 0 ? `${n} ${n === 1 ? 'hecha' : 'hechas'} · ` : ''}${Math.max(0, data.due - i)} ${data.due - i === 1 ? 'pendiente' : 'pendientes'}</span></div>
-    ${!card ? html`<div class="card flash"><div class="front">✓</div><div class="back">Nada pendiente por hoy.</div></div>`
+    <div class="section" style="margin-top:8px"><h1>Review</h1>
+      <span class="num faint">${n > 0 ? `${n} done · ` : ''}${Math.max(0, data.due - i)} due</span></div>
+    ${!card ? html`<div class="card flash"><div class="front">✓</div><div class="back">Nothing due for today.</div></div>`
       : html`<div class="card" key=${card.card} data-c=${card.payload.component || 'core'}>
         ${card.kind === 'mcq' ? html`<${McqCard} p=${card.payload} onDone=${done} />`
           : card.kind === 'vocab' ? html`<${VocabCard} p=${card.payload} card=${card.card} onDone=${done} />`

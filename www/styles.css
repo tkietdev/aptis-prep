@@ -1,53 +1,44 @@
-/* Aptis Prep — plataforma de preparación del examen Aptis ESOL. Sin dependencias. */
+/* Aptis General — British Council style interface. Zero dependencies. */
 :root {
-  --bg: #f5f3ee;
+  --bc-indigo: #23085A;
+  --bc-indigo-hover: #1a0645;
+  --bc-red: #E4002B;
+  --bc-teal: #00A9A5;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #efece5;
-  --ink: #1b1d22;
-  --ink-2: #4a4f59;
-  --ink-3: #8a8f99;
-  --line: #e2ded5;
-  --ok: #1f8a5b;
-  --ok-bg: #e3f3ea;
-  --bad: #c8412b;
-  --bad-bg: #fbe7e2;
+  --surface-2: #f4f6f9;
+  --ink: #1a1d24;
+  --ink-2: #4a5060;
+  --ink-3: #737b8c;
+  --line: #dfe3eb;
+  --ok: #137a4b;
+  --ok-bg: #e6f4ed;
+  --bad: #c82333;
+  --bad-bg: #fcebec;
   --warn: #b7791f;
-  --focus: #2f6fde;
-  --core: #6a55d4;
-  --reading: #0e8a8c;
-  --listening: #d39200;
-  --writing: #e0532c;
-  --speaking: #2f6fde;
-  --srs: #7a7f8a;
-  --radius: 14px;
-  --shadow: 0 1px 2px rgba(20, 22, 30, .06), 0 4px 16px rgba(20, 22, 30, .05);
-  --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --focus: #23085A;
+  --core: #23085A;
+  --reading: #00838F;
+  --listening: #c47f00;
+  --writing: #d84315;
+  --speaking: #1e56b5;
+  --srs: #5c6475;
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(18, 24, 38, .05), 0 2px 8px rgba(18, 24, 38, .04);
+  --serif: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --tabbar: 64px;
-  --neutral: #1b1d22;
+  --neutral: #23085A;
   color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #111316; --surface: #1a1d22; --surface-2: #22262d; --ink: #ecebe7; --ink-2: #b4b8c0;
-    --ink-3: #7c818b; --line: #2c3038; --ok: #46c08a; --ok-bg: #16302a; --bad: #ff7a5f; --bad-bg: #3a1f1a;
-    --core: #9d8cff; --reading: #3cc1c3; --listening: #f2b632; --writing: #ff7f57; --speaking: #6aa1ff;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3); --neutral: #3d434d; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #111316; --surface: #1a1d22; --surface-2: #22262d; --ink: #ecebe7; --ink-2: #b4b8c0;
-  --ink-3: #7c818b; --line: #2c3038; --ok: #46c08a; --ok-bg: #16302a; --bad: #ff7a5f; --bad-bg: #3a1f1a;
-  --core: #9d8cff; --reading: #3cc1c3; --listening: #f2b632; --writing: #ff7f57; --speaking: #6aa1ff;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .3); --neutral: #3d434d; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans);
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased; min-height: 100dvh;
+  border-top: 4px solid var(--bc-teal);
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -65,18 +56,40 @@ p { margin: 0 0 .7em; }
 .num { font-variant-numeric: tabular-nums; }
 .hidden { display: none !important; }
 
-/* ---------- estructura ---------- */
-#app { max-width: 760px; margin: 0 auto; padding: 0 16px calc(var(--tabbar) + 32px + env(safe-area-inset-bottom)); }
+/* ---------- British Council header & layout ---------- */
+#app { max-width: 960px; margin: 0 auto; padding: 0 20px calc(var(--tabbar) + 32px + env(safe-area-inset-bottom)); }
 .top {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(14px + env(safe-area-inset-top)) 0 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 0 12px;
+  border-bottom: 1px solid var(--line); margin-bottom: 16px;
 }
-.brand { display: flex; align-items: baseline; gap: 8px; text-decoration: none; }
-.brand b { font-family: var(--serif); font-size: 21px; }
-.brand span { color: var(--ink-3); font-size: 13px; }
-.clock { text-align: right; line-height: 1.1; }
-.clock .big { font-family: var(--serif); font-size: 24px; font-weight: 600; }
+.brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+.bc-logo { display: inline-flex; align-items: center; gap: 7px; color: var(--bc-indigo); }
+.bc-logo-dots { display: grid; grid-template-columns: 7px 7px; gap: 3px; }
+.bc-logo-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--bc-indigo); display: block; }
+.bc-logo-text { font-size: 10px; font-weight: 800; line-height: 1.05; letter-spacing: .04em; text-transform: uppercase; color: var(--bc-indigo); }
+.bc-aptis { font-size: 21px; font-weight: 700; color: var(--bc-red); letter-spacing: -.02em; }
+.bc-sub { font-size: 12px; color: var(--ink-3); border-left: 1px solid var(--line); padding-left: 12px; }
+@media (max-width: 520px) { .bc-sub { display: none; } }
+.clock { text-align: right; line-height: 1.15; }
+.clock .big { font-size: 18px; font-weight: 700; color: var(--bc-indigo); }
 .clock .sub { font-size: 12px; color: var(--ink-3); }
+
+/* ---------- British Council Exam Intro Screen ---------- */
+.bc-intro { max-width: 680px; margin: 36px auto 0; padding: 0 16px; }
+.bc-intro-sub { font-size: 17px; font-weight: 500; color: var(--ink); margin-bottom: 6px; }
+.bc-intro-title { font-size: 28px; font-weight: 600; color: var(--ink); margin-bottom: 28px; line-height: 1.2; }
+.bc-intro-meta { margin-bottom: 22px; }
+.bc-intro-meta h4 { font-size: 13px; font-weight: 700; color: var(--ink); margin: 0 0 4px; }
+.bc-intro-meta p { font-size: 15px; color: var(--ink-2); margin: 0; }
+.bc-intro-actions { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
+.exam-frame { border-top: 4px solid var(--bc-teal); }
+.exam-bar {
+  display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
+  background: #fff; border-bottom: 1px solid var(--line);
+}
+.exam-bar .bc-logo-dots { transform: scale(.85); }
+.exam-bar .bc-aptis { font-size: 18px; }
 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -84,7 +97,7 @@ p { margin: 0 0 .7em; }
   backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
   border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
 }
-.tabbar nav { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--tabbar); }
+.tabbar nav { max-width: 960px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--tabbar); }
 .tabbar a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   text-decoration: none; font-size: 11px; color: var(--ink-3); font-weight: 500;
@@ -95,7 +108,7 @@ p { margin: 0 0 .7em; }
 .tabbar a { position: relative; }
 
 .section { margin: 26px 0 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
 .card + .card { margin-top: 10px; }
 .stack > * + * { margin-top: 10px; }
 .row { display: flex; align-items: center; gap: 10px; }
@@ -117,16 +130,21 @@ p { margin: 0 0 .7em; }
 /* ---------- botones ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 600; background: var(--ink); color: var(--bg);
-  min-height: 46px; text-decoration: none; transition: transform .08s ease, opacity .15s;
+  border: 0; border-radius: 6px; padding: 11px 20px; font-weight: 600; font-size: 14px;
+  background: var(--bc-indigo); color: #fff;
+  min-height: 44px; text-decoration: none; transition: background .12s ease, transform .08s ease, opacity .15s;
 }
+.btn:hover { background: var(--bc-indigo-hover); }
 .btn:active { transform: scale(.98); }
 .btn[disabled] { opacity: .35; pointer-events: none; }
-.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.ghost { background: #fff; color: var(--bc-indigo); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.ghost:hover { background: var(--surface-2); }
 .btn.soft { background: var(--surface-2); color: var(--ink); }
-.btn.tint { background: var(--c, var(--neutral)); color: #fff; }
+.btn.soft:hover { background: #e8ecf2; }
+.btn.tint { background: var(--bc-indigo); color: #fff; }
+.btn.tint:hover { background: var(--bc-indigo-hover); }
 .btn.block { width: 100%; }
-.btn.sm { min-height: 36px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+.btn.sm { min-height: 36px; padding: 6px 14px; font-size: 13px; border-radius: 6px; }
 .iconbtn { border: 0; background: transparent; padding: 8px; border-radius: 10px; color: var(--ink-2); display: inline-flex; }
 .iconbtn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -189,21 +207,17 @@ p { margin: 0 0 .7em; }
 .pill.ok { background: var(--ok-bg); color: var(--ok); }
 .pill.bad { background: var(--bad-bg); color: var(--bad); }
 
-/* ---------- modo examen (imita la pantalla de Aptis: sobria, temporizador arriba) ---------- */
-.exam { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }
-.exam-bar {
-  display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-  background: var(--surface); border-bottom: 1px solid var(--line);
-}
+/* ---------- British Council Exam Mode ---------- */
+.exam { position: fixed; inset: 0; z-index: 50; background: #fff; border-top: 4px solid var(--bc-teal); display: flex; flex-direction: column; }
 .exam-bar .ttl { flex: 1; min-width: 0; }
-.exam-bar .ttl b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exam-bar .ttl b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .exam-bar .ttl span { font-size: 12px; color: var(--ink-3); }
-.timer { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 17px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); }
-.timer.low { background: var(--bad-bg); color: var(--bad); }
+.timer { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 16px; padding: 6px 12px; border-radius: 6px; background: var(--surface-2); color: var(--bc-indigo); border: 1px solid var(--line); }
+.timer.low { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
 .exam-progress { height: 3px; background: var(--surface-2); }
-.exam-progress i { display: block; height: 100%; background: var(--c, var(--ink)); transition: width .3s; }
+.exam-progress i { display: block; height: 100%; background: var(--bc-teal); transition: width .3s; }
 .exam-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.exam-body .inner { max-width: 760px; margin: 0 auto; padding: 18px 16px 40px; }
+.exam-body .inner { max-width: 840px; margin: 0 auto; padding: 22px 20px 40px; }
 .exam-foot {
   display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: var(--surface); border-top: 1px solid var(--line);

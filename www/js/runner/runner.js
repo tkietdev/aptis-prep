@@ -2,7 +2,7 @@
 // mode 'exam': un temporizador para todo el componente, navegación libre, se corrige al final.
 // mode 'practice': sin cuenta atrás, «Comprobar» en cada pantalla con explicación.
 // El reloj solo corre con la pantalla abierta y visible: salir y volver no regala un «tiempo agotado».
-import { html, useState, useEffect, useRef, useMemo, api, fmtClock, Icon, toast, go, useWakeLock } from '../lib.js';
+import { html, useState, useEffect, useRef, useMemo, api, fmtClock, Icon, toast, go, useWakeLock, BcBrand, BcExamIntro } from '../lib.js';
 import { TaskView, scoreTask, answeredCount, srsCard, key, prefetchWrong } from './tasks.js';
 import { estimate, SCORING, LEVEL } from '../scoring.js';
 
@@ -23,12 +23,13 @@ export async function flushOutbox() {
   // lo que se haya encolado mientras tanto se conserva
   store.set('outbox', [...left, ...(store.get('outbox') || []).slice(box.length)]);
   flushing = false;
-  if (box.length > left.length) toast(`Guardado${box.length - left.length > 1 ? 's' : ''} ${box.length - left.length} intento${box.length - left.length > 1 ? 's' : ''} pendiente${box.length - left.length > 1 ? 's' : ''}`);
+  if (box.length > left.length) toast(`Saved ${box.length - left.length} pending attempt${box.length - left.length > 1 ? 's' : ''}`);
 }
 
 export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, initial, noSave }) {
   const skey = `run:${test.id}:${mode}:${mock || ''}`;
   const saved = useMemo(() => (reviewOnly || noSave ? null : store.get(skey)), []);
+  const [started, setStarted] = useState(!!(reviewOnly || noSave || saved));
   const [idx, setIdx] = useState(saved?.idx || 0);
   const [answers, setAnswers] = useState(initial || saved?.answers || {});
   const [plays, setPlays] = useState(saved?.plays || {});
@@ -51,6 +52,8 @@ export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, i
 
   // tiempo: solo cuenta con la página visible y el ejercicio abierto
   useEffect(() => {
+    if (!started) return undefined;
+    openedAt.current = document.visibilityState === 'visible' ? Date.now() : null;
     const t = setInterval(() => setTick((x) => x + 1), 1000);
     const vis = () => {
       if (document.visibilityState === 'hidden' && openedAt.current) { spent.current = elapsedNow(); openedAt.current = null; }
@@ -58,7 +61,7 @@ export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, i
     };
     document.addEventListener('visibilitychange', vis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
-  }, []);
+  }, [started]);
   const finished = useRef(false);   // tras terminar no se vuelve a escribir (se recreaba la clave vacía)
   const persist = () => {
     if (!finished.current && !result && !reviewOnly && !noSave) store.set(skey, { idx, answers, plays, checked: [...checked], flags: [...flags], visited: [...visited], spent: elapsedNow() });
@@ -76,7 +79,20 @@ export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, i
 
   if (!scr) {
     return html`<div class="exam"><div class="exam-body"><div class="inner card" style="margin-top:40px">
-      <p>Esta parte no existe.</p><button class="btn" onClick=${onExit}>Volver</button></div></div></div>`;
+      <p>This section does not exist.</p><button class="btn" onClick=${onExit}>Back</button></div></div></div>`;
+  }
+  if (!started) {
+    const compName = { core: 'Core (Grammar & Vocabulary)', reading: 'Reading', listening: 'Listening' }[test.component] || test.component;
+    const desc = mode === 'exam'
+      ? `Timed ${compName} assessment (${Math.round((test.timeLimit || 0) / 60)} minutes). You can flag questions and navigate freely before submitting.`
+      : `Practice ${compName} tasks with immediate feedback and explanations for each screen.`;
+    return html`<${BcExamIntro}
+      subtitle=${mock ? 'Aptis General Mock Test' : 'Aptis General Practice Test'}
+      title=${`${test.title}${test.partOnly ? ` · Part ${test.partOnly}` : ''}`}
+      questionsValue=${screens.length}
+      description=${desc}
+      onStart=${() => setStarted(true)}
+      onExit=${onExit} />`;
   }
 
   const setAnswer = (k, v) => setAnswers((a) => ({ ...a, [k]: v }));
@@ -123,7 +139,7 @@ export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, i
       res.attempt = r.id;
     } catch (e) {
       store.set('outbox', [...(store.get('outbox') || []), payload]);
-      toast('Sin conexión con el servidor: el intento se guarda en cuanto vuelva', 5000);
+      toast('Server offline: your attempt will be saved automatically when reconnected', 5000);
     }
     if (onDone) onDone(res);
   }
@@ -147,7 +163,7 @@ export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, i
       if (review) { if (reviewOnly) onExit(); else setReview(false); return; }
       const missing = screens.reduce((m, s) => { const [a, t] = answeredCount(s.task, answers); return m + (t - a); }, 0);
       const unvisited = screens.length - visited.size;
-      if (missing && !confirm(unvisited > 0 ? `Hay ${unvisited} pantallas sin abrir y ${missing} respuestas en blanco. ¿Terminar?` : `Quedan ${missing} respuestas sin contestar. ¿Terminar?`)) return;
+      if (missing && !confirm(unvisited > 0 ? `You have ${unvisited} unvisited screens and ${missing} unanswered items. Finish anyway?` : `You have ${missing} unanswered items. Finish anyway?`)) return;
       finish();
       return;
     }
@@ -155,19 +171,20 @@ export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, i
   };
   const exitRun = () => {
     if (review) { if (reviewOnly) onExit(); else setReview(false); return; }
-    if (confirm(mode === 'exam' ? 'El reloj se para mientras estás fuera. ¿Salir?' : '¿Salir? Lo contestado se guarda.')) onExit();
+    if (confirm(mode === 'exam' ? 'The timer pauses while you are away. Exit assessment?' : 'Exit practice? Your answers are saved.')) onExit();
   };
 
   return html`<div class="exam" data-c=${test.component}>
     <div class="exam-bar">
-      <button class="iconbtn" onClick=${exitRun} aria-label="Salir"><${Icon} name="close" /></button>
+      <button class="iconbtn" onClick=${exitRun} aria-label="Exit"><${Icon} name="close" /></button>
+      <div class="brand" style="gap:8px"><${BcBrand} compact /></div>
       <div class="ttl"><b>${test.title}</b><span>${partInfo}</span></div>
       ${!review && mode === 'exam' && html`<button class=${'iconbtn' + (flags.has(idx) ? ' on' : '')} style=${flags.has(idx) ? 'color:var(--warn)' : ''}
-        aria-label="Marcar para revisar" aria-pressed=${flags.has(idx)}
+        aria-label="Flag for review" aria-pressed=${flags.has(idx)}
         onClick=${() => { const f = new Set(flags); f.has(idx) ? f.delete(idx) : f.add(idx); setFlags(f); }}><${Icon} name="flag" /></button>`}
-      ${review ? html`<span class="pill">revisión</span>`
+      ${review ? html`<span class="pill">Review</span>`
         : remaining !== null && mode === 'exam' ? html`<div class=${'timer' + (remaining < 120 ? ' low' : '')}>${fmtClock(remaining)}</div>`
-          : html`<div class="timer" style="background:transparent;color:var(--ink-3);font-weight:500">${fmtClock(elapsed)}</div>`}
+          : html`<div class="timer" style="background:transparent;color:var(--ink-3);font-weight:500;border-color:transparent">${fmtClock(elapsed)}</div>`}
     </div>
     <div class="exam-progress"><i style=${`width:${((idx + 1) / screens.length) * 100}%`}></i></div>
     <div class="exam-body" ref=${body}><div class="inner">
@@ -176,10 +193,10 @@ export function Runner({ test, mode, onExit, onDone, mock, review: reviewOnly, i
         plays=${plays} setPlays=${setPlays} base="" />
     </div></div>
     <div class="exam-foot">
-      <button class="btn ghost sm" disabled=${idx === 0} onClick=${() => setIdx(idx - 1)} aria-label="Anterior"><${Icon} name="back" /></button>
+      <button class="btn ghost sm" disabled=${idx === 0} onClick=${() => setIdx(idx - 1)} aria-label="Previous"><${Icon} name="back" /> Back</button>
       <div class="qn"><button class="qcount" onClick=${() => setSheet(true)}>${idx + 1} / ${screens.length}</button></div>
       <button class="btn sm tint" onClick=${next} disabled=${canCheck && done === 0}>
-        ${canCheck ? 'Comprobar' : isLast ? (review ? (reviewOnly ? 'Cerrar' : 'Resultados') : 'Terminar') : 'Siguiente'}
+        ${canCheck ? 'Check' : isLast ? (review ? (reviewOnly ? 'Close' : 'Results') : 'Finish') : 'Next'}
       </button>
     </div>
     ${sheet && html`<div class="qsheet" onClick=${() => setSheet(false)}><div class="panel" onClick=${(e) => e.stopPropagation()}>
@@ -204,8 +221,9 @@ export function Result({ test, res, mode, onReview, onExit, mock }) {
   const worstPart = parts.length > 1 ? parts.reduce((w, p) => (p[1].raw / (p[1].max || 1) < w[1].raw / (w[1].max || 1) ? p : w)) : null;
   return html`<div class="exam" data-c=${c}>
     <div class="exam-bar">
-      <button class="iconbtn" onClick=${onExit} aria-label="Cerrar"><${Icon} name="close" /></button>
-      <div class="ttl"><b>${test.title}</b><span>${mode === 'exam' ? 'Resultado' : 'Práctica'}${res.timeout ? ' · tiempo agotado' : ''}</span></div>
+      <button class="iconbtn" onClick=${onExit} aria-label="Close"><${Icon} name="close" /></button>
+      <div class="brand" style="gap:8px"><${BcBrand} compact /></div>
+      <div class="ttl"><b>${test.title}</b><span>${mode === 'exam' ? 'Result' : 'Practice'}${res.timeout ? ' · time expired' : ''}</span></div>
     </div>
     <div class="exam-body"><div class="inner stack">
       <div class="card">
@@ -215,21 +233,21 @@ export function Result({ test, res, mode, onReview, onExit, mock }) {
             : html`<div><div class="big">${res.raw}</div><div class="of">/ ${res.max}</div></div>`}
         </div>
         ${gap != null && !res.discarded && html`<p style="margin:12px 0 0"><b class=${gap > 0 ? 'delta bad' : 'delta ok'} style="display:inline">
-          ${gap > 0 ? `Te faltan ${gap} para ${c === 'core' ? 'tu objetivo' : LEVEL} (${cut})` : `${-gap} por encima de ${c === 'core' ? 'tu objetivo' : LEVEL}`}</b>
-          ${worstPart && html`<span class="muted"> · la parte que más te quita: Part ${worstPart[0]} (${worstPart[1].raw}/${worstPart[1].max})</span>`}</p>`}
-        ${redo && html`<p style="margin:12px 0 0">${res.raw === res.max ? html`<b class="delta ok" style="display:inline">Todo corregido.</b>`
-          : html`<span class="muted">Te quedan ${res.max - res.raw} por corregir: siguen en Hoy y en Repaso.</span>`}</p>`}
-        ${res.discarded && html`<p class="badge-note" style="margin-top:10px">Contestaste ${res.answered} de ${res.total}: no cuenta para tu nivel ni para el plan.</p>`}
-        <p class="small muted" style="margin-top:10px">${res.raw} de ${res.max} aciertos · ${fmtClock(res.duration)}${full ? ' · escala Aptis estimada' : ''}</p>
+          ${gap > 0 ? `${gap} points below ${c === 'core' ? 'your target' : LEVEL} (${cut})` : `${-gap} points above ${c === 'core' ? 'your target' : LEVEL}`}</b>
+          ${worstPart && html`<span class="muted"> · lowest part: Part ${worstPart[0]} (${worstPart[1].raw}/${worstPart[1].max})</span>`}</p>`}
+        ${redo && html`<p style="margin:12px 0 0">${res.raw === res.max ? html`<b class="delta ok" style="display:inline">All mistakes corrected.</b>`
+          : html`<span class="muted">${res.max - res.raw} remaining to fix: still in Today and Review.</span>`}</p>`}
+        ${res.discarded && html`<p class="badge-note" style="margin-top:10px">Answered ${res.answered} of ${res.total}: does not count towards your level or plan.</p>`}
+        <p class="small muted" style="margin-top:10px">${res.raw} of ${res.max} correct · ${fmtClock(res.duration)}${full ? ' · estimated Aptis scale' : ''}</p>
       </div>
       ${parts.length > 1 && html`<div class="card"><div class="stack">${parts.map(([p, v]) => html`<div class="row">
         <span style="width:60px" class="small"><b>Part ${p}</b></span>
         <div class="meter" style="flex:1"><div class="fill" style=${`width:${(100 * v.raw) / (v.max || 1)}%`}></div></div>
         <span class="num small" style="width:48px;text-align:right">${v.raw}/${v.max}</span></div>`)}</div></div>`}
-      <div class="row wrap"><button class="btn ghost" style="flex:1" onClick=${onReview}>Revisar</button>
+      <div class="row wrap"><button class="btn ghost" style="flex:1" onClick=${onReview}>Review</button>
         ${!mock && res.attempt && res.raw < res.max && !test.id.includes('-redo-') && html`<button class="btn ghost" style="flex:1 1 100%;order:-1"
-          onClick=${() => go(`run/${c}?attempt=${res.attempt}&redo=1`)}>Rehacer ${res.max - res.raw} fallos</button>`}
-        <button class="btn" style="flex:1" onClick=${onExit}>${mock ? 'Continuar' : 'Hecho'}</button></div>
+          onClick=${() => go(`run/${c}?attempt=${res.attempt}&redo=1`)}>Redo ${res.max - res.raw} mistakes</button>`}
+        <button class="btn" style="flex:1" onClick=${onExit}>${mock ? 'Continue' : 'Done'}</button></div>
     </div></div>
   </div>`;
 }

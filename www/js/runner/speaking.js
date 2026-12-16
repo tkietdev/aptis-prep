@@ -1,7 +1,7 @@
 // Speaking como en Aptis: se oye la pregunta, pitido, se graba con cuenta atrás (30 / 45 / 120 s),
 // en la parte 4 un minuto de preparación. Cada respuesta se sube al terminar y el servidor la transcribe
 // mientras sigues; al final Claude la corrige con la rúbrica de Aptis.
-import { html, useState, useEffect, useRef, api, Icon, toast, go, useWakeLock } from '../lib.js';
+import { html, useState, useEffect, useRef, api, Icon, toast, go, useWakeLock, BcBrand, BcExamIntro } from '../lib.js';
 import { Feedback } from './feedback.js';
 
 const LIMITS = { 1: 30, 2: 45, 3: 45, 4: 120 };
@@ -30,15 +30,15 @@ function Ring({ total, left, mode }) {
     <svg viewBox="0 0 132 132"><circle class="bg" cx="66" cy="66" r=${r} /><circle class="fg" cx="66" cy="66" r=${r}
       stroke-dasharray=${c} stroke-dashoffset=${off} /></svg>
     <div class="secs">${Math.max(0, Math.ceil(left))}</div>
-    <div class="lbl">${mode === 'prep' ? 'prepara' : mode === 'rec' ? html`<span class="recdot"></span> rec` : ''}</div>
+    <div class="lbl">${mode === 'prep' ? 'prep' : mode === 'rec' ? html`<span class="recdot"></span> rec` : ''}</div>
   </div>`;
 }
 
 // Ruido de sala: interruptor de verdad (encendido / apagado se ve), con el icono de gente
 function NoiseToggle({ on, onClick, compact }) {
   return html`<button class=${'switch' + (on ? ' on' : '')} onClick=${onClick} aria-pressed=${on}
-    title="Ruido de sala: como el día del examen, con otros candidatos hablando">
-    <span style="width:22px;height:22px;display:inline-flex"><${Icon} name="crowd" /></span>${compact ? '' : 'Ruido de sala'}<span class="track"></span></button>`;
+    title="Exam room noise: like test day, with other candidates speaking">
+    <span style="width:22px;height:22px;display:inline-flex"><${Icon} name="crowd" /></span>${compact ? '' : 'Room noise'}<span class="track"></span></button>`;
 }
 
 const sstore = {
@@ -60,7 +60,7 @@ export function SpeakingRunner({ set, parts, mode, onExit, mock, again }) {
   const jkey = `s:${set.id}:${parts.join('')}:${mode}:${mock || ''}`;
   const alive = useRef(true);
   const [sendErr, setSendErr] = useState(false);
-  const [phase, setPhase] = useState('check'); // check → run → done
+  const [phase, setPhase] = useState('intro'); // intro → check → ready → run → done
   useWakeLock(phase === 'ready' || phase === 'run');   // 12 min sin tocar la pantalla: que no se bloquee grabando
   const [si, setSi] = useState(0);
   const [stage, setStage] = useState('idle'); // listen | prep | rec | saving
@@ -134,7 +134,7 @@ export function SpeakingRunner({ set, parts, mode, onExit, mock, again }) {
       sala.current.volume = 0.5; // iOS ignora volume: el fichero ya va bajito
       setPhase('ready');
     } catch (e) {
-      toast('Sin acceso al micrófono: ' + e.message, 6000);
+      toast('Microphone access denied: ' + e.message, 6000);
     }
   }
 
@@ -258,7 +258,7 @@ export function SpeakingRunner({ set, parts, mode, onExit, mock, again }) {
     for (const { step, blob } of Object.values(failed.current)) await upload(step, blob);
     const lost = Object.keys(failed.current).length;
     if (lost) {
-      toast(`${lost === 1 ? 'Una respuesta no ha' : lost + ' respuestas no han'} podido subir. Comprueba la conexión y reenvía.`, 6000);
+      toast(`${lost === 1 ? 'One response failed' : lost + ' responses failed'} to upload. Check your connection and retry.`, 6000);
       setSendErr(true);
       return;
     }
@@ -271,7 +271,7 @@ export function SpeakingRunner({ set, parts, mode, onExit, mock, again }) {
       sstore.set(jkey, j.job);
       setJob(j.job);
       setSendErr(false);
-    } catch (e) { toast('No se pudo enviar: ' + e.message, 5000); setSendErr(true); }
+    } catch (e) { toast('Failed to submit: ' + e.message, 5000); setSendErr(true); }
   }
   const uploadsRef = useRef(uploads);
   uploadsRef.current = uploads;
@@ -281,12 +281,24 @@ export function SpeakingRunner({ set, parts, mode, onExit, mock, again }) {
     again=${again && (() => { sstore.del(jkey); go(`${again}${again.includes('?') ? '&' : '?'}n=${Date.now()}`); })}
     onExit=${() => { sstore.del(jkey); onExit(); }} />`;
 
+  if (phase === 'intro') {
+    const mins = Math.round(steps.reduce((s, x) => s + x.limit + (x.prep || 0), 0) / 60);
+    return html`<${BcExamIntro}
+      subtitle=${mock ? 'Aptis General Mock Test' : 'Aptis General Practice Test'}
+      title=${`${set.title}${parts.length === 1 ? ` · Part ${parts[0]}` : ''}`}
+      questionsValue=${steps.length}
+      description=${`Listen to each prompt and record your spoken response after the tone (~${mins} minutes). Microphone access is required to complete this assessment.`}
+      onStart=${() => setPhase('check')}
+      onExit=${onExit} />`;
+  }
+
   const step = steps[si];
   const partTitle = { 1: 'Personal information', 2: 'Describe, express opinions', 3: 'Describe and compare', 4: 'Personal experience & abstract topic' }[step.part];
 
   return html`<div class="exam" data-c="speaking">
     <div class="exam-bar">
-      <button class="iconbtn" onClick=${() => (phase === 'check' || phase === 'ready' || confirm('¿Salir? Se pierde esta sesión.')) && onExit()} aria-label="Salir"><${Icon} name="close" /></button>
+      <button class="iconbtn" onClick=${() => (phase === 'check' || phase === 'ready' || confirm('Exit? This session will be lost.')) && onExit()} aria-label="Exit"><${Icon} name="close" /></button>
+      <div class="brand" style="gap:8px"><${BcBrand} compact /></div>
       <div class="ttl"><b>${set.title}</b><span>Part ${step.part} · ${partTitle}</span></div>
       ${phase === 'run' && html`<${NoiseToggle} on=${noise} onClick=${toggleNoise} compact />`}
       <span class="small faint num">${si + 1}/${steps.length}</span>
@@ -295,13 +307,14 @@ export function SpeakingRunner({ set, parts, mode, onExit, mock, again }) {
     <div class="exam-body"><div class="inner">
       ${phase === 'check' && html`<div class="rec" style="padding-top:40px">
         <div class="ring"><svg viewBox="0 0 132 132"><circle class="bg" cx="66" cy="66" r="58" /></svg>
-          <button class="playbtn" style="width:84px;height:84px;background:var(--speaking)" onClick=${openMic} aria-label="Activar micrófono"><${Icon} name="mic" /></button></div>
-        <p class="muted small">${steps.length} respuestas · ${Math.round(steps.reduce((s, x) => s + x.limit + (x.prep || 0), 0) / 60)} min</p>
+          <button class="playbtn" style="width:84px;height:84px;background:var(--speaking)" onClick=${openMic} aria-label="Enable microphone"><${Icon} name="mic" /></button></div>
+        <p class="muted small">${steps.length} responses · ${Math.round(steps.reduce((s, x) => s + x.limit + (x.prep || 0), 0) / 60)} min</p>
+        <p class="small faint">Click the microphone icon to test audio and begin</p>
       </div>`}
       ${phase === 'ready' && html`<div class="rec" style="padding-top:40px">
         <div class="row" style="gap:10px;color:${level > 0.08 ? 'var(--speaking)' : 'var(--ink-3)'}">
           <span style="width:26px;height:26px;display:inline-flex"><${Icon} name="mic" /></span><${Vu} level=${level} /></div>
-        <button class="btn tint" style="min-width:180px;margin-top:8px" onClick=${() => { setPhase('run'); if (noise && sala.current) sala.current.play().catch(() => {}); runStep(0); }}>Empezar</button>
+        <button class="btn tint" style="min-width:180px;margin-top:8px" onClick=${() => { setPhase('run'); if (noise && sala.current) sala.current.play().catch(() => {}); runStep(0); }}>Start Recording</button>
         <${NoiseToggle} on=${noise} onClick=${toggleNoise} />
       </div>`}
       ${(phase === 'run' || phase === 'done') && html`<div>
@@ -310,14 +323,14 @@ export function SpeakingRunner({ set, parts, mode, onExit, mock, again }) {
         ${step.questions ? html`<ol class="question" style="padding-left:24px;font-size:18px">${step.questions.map((q) => html`<li style="margin:6px 0">${q}</li>`)}</ol>`
           : html`<div class="question">${step.question}</div>`}
         <div class="rec">
-          ${stage === 'listen' && html`<div class="waiting"><span class="recdot" style="background:var(--speaking)"></span> escucha</div>`}
-          ${stage === 'prep' && html`<textarea class="answer" rows="3" placeholder="notas" value=${notes} onInput=${(e) => setNotes(e.target.value)}></textarea>
+          ${stage === 'listen' && html`<div class="waiting"><span class="recdot" style="background:var(--speaking)"></span> Listening…</div>`}
+          ${stage === 'prep' && html`<textarea class="answer" rows="3" placeholder="notes" value=${notes} onInput=${(e) => setNotes(e.target.value)}></textarea>
             <${Ring} total=${step.prep} left=${left} mode="prep" />`}
           ${stage === 'rec' && step.prep && notes && html`<div class="model-answer small" style="width:100%">${notes}</div>`}
           ${stage === 'rec' && html`<${Ring} total=${step.limit} left=${left} mode="rec" /><${Vu} level=${level} />
-            <button class="btn ghost sm" style=${step.limit - left < 10 ? 'visibility:hidden' : ''} onClick=${stopEarly}>Terminar respuesta</button>`}
+            <button class="btn ghost sm" style=${step.limit - left < 10 ? 'visibility:hidden' : ''} onClick=${stopEarly}>Finish response</button>`}
           ${(stage === 'gap' || (stage === 'saving' && !sendErr)) && html`<div class="waiting"><span class="spinner"></span></div>`}
-          ${sendErr && html`<button class="btn tint" onClick=${finish}>Reenviar</button>`}
+          ${sendErr && html`<button class="btn tint" onClick=${finish}>Retry upload</button>`}
         </div>
       </div>`}
     </div></div>

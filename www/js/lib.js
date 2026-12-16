@@ -30,7 +30,7 @@ export const api = {
 const cache = new Map();
 export async function loadJSON(path) {
   if (!cache.has(path)) cache.set(path, fetch('data/' + path).then((r) => {
-    if (!r.ok) throw new Error(`No encuentro data/${path}`);
+    if (!r.ok) throw new Error(`Missing data/${path}`);
     return r.json();
   }).catch((e) => { cache.delete(path); throw e; }));
   return cache.get(path);
@@ -100,10 +100,46 @@ export function shuffle(a, seed) {
 }
 export function hashStr(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h || 1; }
 
-export const dayName = (d) => d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+export const dayName = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export function Back({ to = '' }) {
-  return html`<a class="iconbtn" href=${'#/' + to} aria-label="Volver"><${Icon} name="back" /></a>`;
+  return html`<a class="iconbtn" href=${'#/' + to} aria-label="Back"><${Icon} name="back" /></a>`;
+}
+
+export function BcBrand({ compact = false }) {
+  return html`<span class="bc-logo">
+    <span class="bc-logo-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    ${!compact && html`<span class="bc-logo-text">BRITISH<br/>COUNCIL</span>`}
+  </span>
+  <span class="bc-aptis">Aptis</span>`;
+}
+
+export function BcExamIntro({ subtitle = 'Aptis General Practice Test', title, questionsLabel = 'Number of Questions', questionsValue, description, onStart, onExit }) {
+  return html`<div class="exam" data-c="core">
+    <div class="exam-bar">
+      <div class="brand" style="gap:10px"><${BcBrand} /></div>
+      <div class="spacer"></div>
+      <button class="iconbtn" onClick=${onExit} aria-label="Close"><${Icon} name="close" /></button>
+    </div>
+    <div class="exam-body">
+      <div class="bc-intro">
+        <div class="bc-intro-sub">${subtitle}</div>
+        <h1 class="bc-intro-title">${title}</h1>
+        ${questionsValue != null && html`<div class="bc-intro-meta">
+          <h4>${questionsLabel}</h4>
+          <p>${questionsValue}</p>
+        </div>`}
+        ${description && html`<div class="bc-intro-meta">
+          <h4>Assessment Description</h4>
+          <p>${description}</p>
+        </div>`}
+        <div class="bc-intro-actions">
+          <button class="btn" onClick=${onStart}>Start Assessment</button>
+          <button class="btn ghost" onClick=${onExit}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
 }
 
 // Pantalla encendida mientras `on` (Speaking, Listening): sin tocarla, el iPhone se bloquea a los 30-60 s.

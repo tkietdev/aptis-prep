@@ -1,5 +1,5 @@
 // Writing: las 4 partes como en Aptis (club/curso, chat, dos emails). Corrige Claude en el servidor.
-import { html, useState, useEffect, useRef, useMemo, api, fmtClock, Icon, toast, wordCount, go } from '../lib.js';
+import { html, useState, useEffect, useRef, useMemo, api, fmtClock, Icon, toast, wordCount, go, BcBrand, BcExamIntro } from '../lib.js';
 import { Feedback } from './feedback.js';
 
 const store = {
@@ -77,6 +77,7 @@ const TITLES = { 1: 'Word-level writing', 2: 'Short text writing', 3: 'Three wri
 export function WritingRunner({ set, parts, mode, onExit, mock }) {
   const skey = `w:${set.id}:${parts.join('')}:${mode}:${mock || ''}`;
   const saved = useMemo(() => store.get(skey), []);
+  const [started, setStarted] = useState(!!(saved || saved?.job));
   const [i, setI] = useState(saved?.i || 0);
   const [r, setR] = useState(saved?.r || {});
   const [job, setJob] = useState(saved?.job || null);
@@ -99,6 +100,8 @@ export function WritingRunner({ set, parts, mode, onExit, mock }) {
   const [sheet, setSheet] = useState(false);
 
   useEffect(() => {
+    if (!started) return undefined;
+    openedAt.current = document.visibilityState === 'visible' ? Date.now() : null;
     const t = setInterval(() => setTick((x) => x + 1), 1000);
     const vis = () => {
       if (document.visibilityState === 'hidden' && openedAt.current) { spent.current = elapsedNow(); openedAt.current = null; }
@@ -106,7 +109,7 @@ export function WritingRunner({ set, parts, mode, onExit, mock }) {
     };
     document.addEventListener('visibilitychange', vis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
-  }, []);
+  }, [started]);
   useEffect(() => { if (practice) api.get('mistakes?c=writing').then((m) => setChecks(m.top || [])).catch(() => setChecks([])); }, []);
   const save = () => { if (!latest.gone) store.set(skey, { i, r, spent: elapsedNow(), job }); };
   const latest = useRef(save);
@@ -119,11 +122,11 @@ export function WritingRunner({ set, parts, mode, onExit, mock }) {
   function problems() {
     const out = [];
     const short = (t, lo) => wordCount(t) < lo;
-    if (parts.includes(1) && (r.p1 || []).filter((x) => x && x.trim()).length < 5) out.push('Part 1 sin completar');
-    if (parts.includes(2) && short(r.p2, 20)) out.push(`Part 2: ${wordCount(r.p2)} palabras (20-30)`);
-    if (parts.includes(3)) (r.p3 || ['', '', '']).forEach((t, i) => short(t, 30) && out.push(`Part 3, respuesta ${i + 1}: ${wordCount(t)} palabras (30-40)`));
-    if (parts.includes(4) && short(r.p4i, 40)) out.push(`Email informal: ${wordCount(r.p4i)} palabras (unas 50)`);
-    if (parts.includes(4) && short(r.p4f, 120)) out.push(`Email formal: ${wordCount(r.p4f)} palabras (120-150)`);
+    if (parts.includes(1) && (r.p1 || []).filter((x) => x && x.trim()).length < 5) out.push('Part 1 incomplete');
+    if (parts.includes(2) && short(r.p2, 20)) out.push(`Part 2: ${wordCount(r.p2)} words (20-30)`);
+    if (parts.includes(3)) (r.p3 || ['', '', '']).forEach((t, i) => short(t, 30) && out.push(`Part 3, reply ${i + 1}: ${wordCount(t)} words (30-40)`));
+    if (parts.includes(4) && short(r.p4i, 40)) out.push(`Informal email: ${wordCount(r.p4i)} words (~50)`);
+    if (parts.includes(4) && short(r.p4f, 120)) out.push(`Formal email: ${wordCount(r.p4f)} words (120-150)`);
     return out;
   }
 
@@ -141,7 +144,7 @@ export function WritingRunner({ set, parts, mode, onExit, mock }) {
         responses, duration_s: Math.round(elapsed), timeout,
       });
       setJob(j.job);
-    } catch (e) { toast('No se pudo enviar: ' + e.message, 5000); sending.current = false; }
+    } catch (e) { toast('Failed to submit: ' + e.message, 5000); sending.current = false; }
   }
 
   // al cerrar la corrección se olvida el borrador (y la limpieza al desmontar ya no lo vuelve a escribir)
@@ -149,19 +152,31 @@ export function WritingRunner({ set, parts, mode, onExit, mock }) {
   if (job) return html`<${Feedback} jobId=${job} kind="writing" title=${set.title} onExit=${() => { forget(); onExit(); }} mock=${mock}
     again=${mock ? null : () => { forget(); go(`run/writing${parts.length === 1 ? '/' + parts[0] : ''}?ref=${set.id}&n=${Date.now()}`); }} />`;
 
+  if (!started) {
+    return html`<${BcExamIntro}
+      subtitle=${mock ? 'Aptis General Mock Test' : 'Aptis General Practice Test'}
+      title=${`${set.title}${parts.length === 1 ? ` · Part ${parts[0]}` : ''}`}
+      questionsLabel="Number of Parts"
+      questionsValue=${parts.length}
+      description=${mode === 'exam' ? 'Complete all four Writing tasks within 50 minutes. Your answers are graded against the official Aptis Writing scales.' : 'Practice Writing tasks at your own pace. Your draft is saved automatically on this device.'}
+      onStart=${() => setStarted(true)}
+      onExit=${onExit} />`;
+  }
+
   const isLast = i === parts.length - 1;
   const send = () => {
     const pr = problems();
     if (practice && checks?.length && parts.some((p) => p > 1)) return setSheet(true);
-    const left = remaining !== null && remaining > 300 ? `Te quedan ${Math.floor(remaining / 60)} min para repasar.\n\n` : '';
-    if (confirm(left + (pr.length ? `Ojo:\n· ${pr.join('\n· ')}\n\n¿Enviar igualmente?` : '¿Enviar para corregir?'))) submit();
+    const left = remaining !== null && remaining > 300 ? `You have ${Math.floor(remaining / 60)} min left to review.\n\n` : '';
+    if (confirm(left + (pr.length ? `Note:\n· ${pr.join('\n· ')}\n\nSubmit anyway?` : 'Submit for grading?'))) submit();
   };
   const over = remaining === null && elapsed > rec;
   return html`<div class="exam" data-c="writing">
     <div class="exam-bar">
-      <button class="iconbtn" onClick=${() => confirm('¿Salir? Lo escrito se guarda en este dispositivo.') && onExit()} aria-label="Salir"><${Icon} name="close" /></button>
+      <button class="iconbtn" onClick=${() => confirm('Exit? Your draft is saved on this device.') && onExit()} aria-label="Exit"><${Icon} name="close" /></button>
+      <div class="brand" style="gap:8px"><${BcBrand} compact /></div>
       <div class="ttl"><b>${set.title}</b><span>Part ${part} · ${TITLES[part]}${remaining !== null ? ` · ${REC[part]} min` : ''}</span></div>
-      <div class=${'timer' + ((remaining !== null && remaining < 300) || over ? ' low' : '')} style=${remaining === null && !over ? 'background:transparent;color:var(--ink-3);font-weight:500' : ''}>
+      <div class=${'timer' + ((remaining !== null && remaining < 300) || over ? ' low' : '')} style=${remaining === null && !over ? 'background:transparent;color:var(--ink-3);font-weight:500;border-color:transparent' : ''}>
         ${remaining !== null ? fmtClock(remaining) : html`${fmtClock(elapsed)}<span style="opacity:.55"> / ${fmtClock(rec)}</span>`}</div>
     </div>
     <div class="exam-progress"><i style=${`width:${((i + 1) / parts.length) * 100}%`}></i></div>
@@ -169,19 +184,19 @@ export function WritingRunner({ set, parts, mode, onExit, mock }) {
       <${PartView} set=${set} part=${part} r=${r} setR=${setR} />
     </div></div>
     <div class="exam-foot">
-      <button class="btn ghost sm" disabled=${i === 0} onClick=${() => setI(i - 1)} aria-label="Anterior"><${Icon} name="back" /></button>
+      <button class="btn ghost sm" disabled=${i === 0} onClick=${() => setI(i - 1)} aria-label="Previous"><${Icon} name="back" /> Back</button>
       <div class="qn"><div class="qdots">${parts.map((p, k) => html`<i class=${k === i ? 'on' : ''} onClick=${() => setI(k)}></i>`)}</div></div>
-      <button class="btn sm tint" onClick=${() => (isLast ? send() : setI(i + 1))}>${isLast ? 'Enviar' : 'Siguiente'}</button>
+      <button class="btn sm tint" onClick=${() => (isLast ? send() : setI(i + 1))}>${isLast ? 'Submit' : 'Next'}</button>
     </div>
     ${sheet && html`<div class="qsheet" onClick=${(e) => e.target === e.currentTarget && setSheet(false)}><div class="panel">
-      <div class="caps" style="margin-bottom:6px">Antes de enviar</div>
+      <div class="caps" style="margin-bottom:6px">Before submitting</div>
       ${problems().map((p) => html`<span class="pill bad" style="margin:0 6px 6px 0;display:inline-block">${p}</span>`)}
       ${checks.map((m) => html`<div class="fb-item bad">
         <div class="row"><b style="flex:1">${m.label}</b><span class="small faint num">×${m.n}</span></div>
         <div class="fix small"><del>${m.examples[0].original}</del> → <ins>${m.examples[0].corrected}</ins></div>
       </div>`)}
-      <div class="row" style="margin-top:14px"><button class="btn ghost" style="flex:1" onClick=${() => setSheet(false)}>Repasar</button>
-        <button class="btn" style="flex:1" onClick=${() => { setSheet(false); submit(); }}>Enviar</button></div>
+      <div class="row" style="margin-top:14px"><button class="btn ghost" style="flex:1" onClick=${() => setSheet(false)}>Review</button>
+        <button class="btn" style="flex:1" onClick=${() => { setSheet(false); submit(); }}>Submit</button></div>
     </div></div>`}
   </div>`;
 }

@@ -17,7 +17,7 @@ export function Run({ c, part, q }) {
     if (c === 'feedback') return;
     (async () => {
       try {
-        if (!valid[c] || (part && !valid[c].includes(Number(part)))) throw new Error('Esta parte no existe.');
+        if (!valid[c] || (part && !valid[c].includes(Number(part)))) throw new Error('This part does not exist.');
         let ref = q.ref;
         if (q.attempt) {
           const a = await api.get('attempts/' + q.attempt);
@@ -26,7 +26,7 @@ export function Run({ c, part, q }) {
         }
         const pool = q.pool === 'p4' ? 'p4' : c;
         if (!ref) ref = (await api.get(`next?c=${pool}${part && pool === c ? `&p=${part}` : ''}${q.mock ? '&mock=1' : ''}`)).ref;
-        if (!ref) throw new Error('Todavía no hay ejercicios de este tipo.');
+        if (!ref) throw new Error('No exercises available for this section yet.');
         setSet(await loadSet(c, ref));
       } catch (e) { setErr(e.message); }
     })();
@@ -34,7 +34,7 @@ export function Run({ c, part, q }) {
   const exit = () => go(q.back || '');
   if (c === 'feedback') return html`<${Feedback} jobId=${q.job} kind=${q.kind === 'speaking' ? 'speaking' : 'writing'} title=${q.title || (q.kind === 'speaking' ? 'Speaking' : 'Writing')} onExit=${exit} />`;
   if (err) return html`<div class="exam"><div class="exam-body"><div class="inner card" style="margin-top:40px">
-    <p>${err}</p><button class="btn" onClick=${exit}>Volver</button></div></div></div>`;
+    <p>${err}</p><button class="btn" onClick=${exit}>Back</button></div></div></div>`;
   if (!set) return html`<div class="exam" style="display:grid;place-items:center"><${Spinner} /></div>`;
   const mock = q.mock || null;
   if (c === 'writing') return html`<${WritingRunner} set=${set} parts=${part ? [Number(part)] : [1, 2, 3, 4]} mode=${mode} onExit=${exit} mock=${mock} />`;
@@ -48,9 +48,9 @@ export function Run({ c, part, q }) {
     const bad = (sc) => wrong.some((k) => k.startsWith(sc.task.id + '#'));
     const init = { ...(att.detail?.answers || {}), ...(att.redo_answers || {}) };   // las corregidas mandan
     for (const k of wrong) delete init[k.replace(/(#\d+)\.\d+$/, '$1')];
-    const redo = { ...test, id: test.id + '-redo-' + att.id, title: test.title + ' · fallos', timeLimit: null, screens: test.screens.filter(bad) };
+    const redo = { ...test, id: test.id + '-redo-' + att.id, title: test.title + ' · mistakes', timeLimit: null, screens: test.screens.filter(bad) };
     if (!redo.screens.length) return html`<div class="exam"><div class="exam-body"><div class="inner card" style="margin-top:40px">
-      <p><b class="delta ok" style="display:inline">Todo corregido.</b></p><button class="btn" onClick=${exit}>Volver</button></div></div></div>`;
+      <p><b class="delta ok" style="display:inline">All mistakes corrected.</b></p><button class="btn" onClick=${exit}>Back</button></div></div></div>`;
     return html`<${Runner} test=${redo} mode="practice" onExit=${exit} initial=${init} noSave
       onDone=${(res) => {
         // sendBeacon: el navegador lo entrega aunque cierres la app justo después
